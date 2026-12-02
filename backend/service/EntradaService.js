@@ -1,6 +1,6 @@
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 const M = require('../mappers');
 
 const EntradaService = {
@@ -10,7 +10,7 @@ const EntradaService = {
       .select('*, orden_compra(id, proveedor:id_proveedor(nombre))')
       .order('fecha', { ascending: false });
     if (error) fail(error);
-    return data.map(M.entrada);
+    return filas(data).map(M.entrada);
   },
 
   async registrar({ id_orden, items }, username) {

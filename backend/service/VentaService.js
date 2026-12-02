@@ -1,13 +1,13 @@
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 const M = require('../mappers');
 
 const VentaService = {
   async listar() {
     const { data, error } = await supabase.from('v_reporte_ventas').select('*');
     if (error) fail(error);
-    return data.map(M.venta);
+    return filas(data).map(M.venta);
   },
 
   // Todo ocurre dentro de la función SQL registrar_venta (una transacción):
@@ -35,7 +35,7 @@ const VentaService = {
       .eq('id_venta', id)
       .order('id');
     if (error) fail(error);
-    return data.map(d => ({
+    return filas(data).map(d => ({
       id_producto: d.id_producto,
       nombre: d.producto ? d.producto.nombre : d.id_producto,
       cantidad: M.n(d.cantidad),

@@ -1,6 +1,6 @@
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 const M = require('../mappers');
 
 const OrdenCompraService = {
@@ -10,7 +10,7 @@ const OrdenCompraService = {
       .select('*, proveedor:id_proveedor(nombre)')
       .order('fecha', { ascending: false });
     if (error) fail(error);
-    return data.map(M.orden);
+    return filas(data).map(M.orden);
   },
 
   async detalle(id) {
@@ -20,7 +20,7 @@ const OrdenCompraService = {
       .eq('id_orden', id)
       .order('id');
     if (error) fail(error);
-    return data.map(d => ({
+    return filas(data).map(d => ({
       id_producto: d.id_producto,
       nombre: d.producto ? d.producto.nombre : d.id_producto,
       cantidad: M.n(d.cantidad),

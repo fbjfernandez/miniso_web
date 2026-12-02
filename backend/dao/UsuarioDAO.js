@@ -1,7 +1,7 @@
 const supabase = require('../config/supabase');
 const bcrypt = require('bcryptjs');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 
 const PUBLICOS = 'id, username, nombre, apellido_paterno, apellido_materno, rol, activo, bloqueado';
 const ROLES = ['Cajero', 'Administrador', 'Almacenero'];
@@ -35,7 +35,9 @@ const UsuarioDAO = {
     }
 
     if (user.intentos_fallidos > 0) {
-      await supabase.from('usuario').update({ intentos_fallidos: 0 }).eq('id', user.id);
+      const { error: errReinicio } = await supabase.from('usuario').update({ intentos_fallidos: 0 }).eq('id', user.id);
+      // No impide el ingreso, pero queda registrado para revisarlo
+      if (errReinicio) console.error('[DB] No se pudo reiniciar el contador de intentos:', errReinicio.message);
     }
 
     const { password: _omitida, intentos_fallidos: _i, ...usuarioSesion } = user;
@@ -45,7 +47,7 @@ const UsuarioDAO = {
   async findAll() {
     const { data, error } = await supabase.from('usuario').select(PUBLICOS).order('id');
     if (error) fail(error);
-    return data;
+    return filas(data);
   },
 
   async create({ username, password, nombre, apellido_paterno, apellido_materno, rol }) {

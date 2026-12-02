@@ -9,7 +9,7 @@ function formatearFecha(fechaISO) {
   return `${day}/${month}/${year}`; 
 }
 function renderLogin() {
-  document.getElementById('app').innerHTML = `
+  elemento('app').innerHTML = `
     <div class="login-page">
       <div class="login-bg-accent"></div>
       <div class="login-card">
@@ -38,10 +38,10 @@ function renderLogin() {
 
 async function handleLogin(e) {
   e.preventDefault();
-  const username  = document.getElementById('login-user').value.trim();
-  const password  = document.getElementById('login-pass').value;
-  const errorBox  = document.getElementById('login-error');
-  const submitBtn = e.target.querySelector('button[type=submit]');
+  const username  = elemento('login-user').value.trim();
+  const password  = elemento('login-pass').value;
+  const errorBox  = elemento('login-error');
+  const submitBtn = e.target.querySelector('button[type=submit]') ?? document.createElement('button');
 
   submitBtn.disabled    = true;
   submitBtn.textContent = 'Ingresando...';
@@ -52,7 +52,7 @@ async function handleLogin(e) {
     APP.currentPage = 'dashboard';
     APP.datosCargados = false;
     guardarSesion();
-    renderApp();
+    await renderApp();
     showToast(`Bienvenido, ${user.nombre}`, 'success');
   } catch (err) {
     errorBox.innerHTML    = `<div class="alert alert-error">${ICONS.alert}${esc(err.message)}</div>`;
@@ -63,7 +63,7 @@ async function handleLogin(e) {
 
 // ── DASHBOARD ──
 function renderDashboard() {
-  const u = APP.currentUser;
+  const u = usuarioActual();
   let content = '';
 
   if (u.rol === 'Cajero') {
@@ -207,7 +207,7 @@ async function renderClientes() {
   try {
     DB.clientes = await API.getClientes();
   } catch(e) {
-    showToast('Error al cargar clientes: ' + e.message, 'error');
+    notificarError(e, 'Error al cargar clientes');
   }
   const rows = DB.clientes.map(c => `
     <tr>
@@ -246,7 +246,7 @@ async function renderClientes() {
 
 function openClienteModal(clienteId) {
   const editing = clienteId ? DB.clientes.find(c => c.id === clienteId) : null;
-  const root = document.getElementById('cliente-modal-root');
+  const root = elemento('cliente-modal-root');
   root.innerHTML = `
     <div class="modal-overlay open" id="cliente-modal-overlay">
       <div class="modal">
@@ -285,16 +285,16 @@ function openClienteModal(clienteId) {
 }
 
 function closeClienteModal() {
-  document.getElementById('cliente-modal-root').innerHTML = '';
+  elemento('cliente-modal-root').innerHTML = '';
 }
 
 async function submitCliente(e, clienteId) {
   e.preventDefault();
   const data = {
-    nombre:   document.getElementById('cl-nombre').value.trim(),
-    dni:      document.getElementById('cl-dni').value.trim(),
-    telefono: document.getElementById('cl-telefono').value.trim(),
-    email:    document.getElementById('cl-email').value.trim(),
+    nombre:   elemento('cl-nombre').value.trim(),
+    dni:      elemento('cl-dni').value.trim(),
+    telefono: elemento('cl-telefono').value.trim(),
+    email:    elemento('cl-email').value.trim(),
   };
   try {
     let nuevo = null;
@@ -310,12 +310,12 @@ async function submitCliente(e, clienteId) {
     if (nuevo && APP.currentPage === 'registrar-venta') {
       DB.clientes = await API.getClientes();
       ventaClienteSeleccionado = DB.clientes.find(c => c.id === nuevo.id) || nuevo;
-      document.getElementById('venta-cliente-box').innerHTML = clienteBoxHTML();
+      elemento('venta-cliente-box').innerHTML = clienteBoxHTML();
       return;
     }
     await renderClientes(); // recarga desde la BD
   } catch(err) {
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -396,7 +396,7 @@ function productoRowsVenta(list) {
 function filtrarProductosVenta(query) {
   const q = query.toLowerCase().trim();
   const filtered = DB.productos.filter(p => p.nombre.toLowerCase().includes(q) || p.id.toLowerCase().includes(q));
-  document.getElementById('venta-productos-tbody').innerHTML = productoRowsVenta(filtered);
+  elemento('venta-productos-tbody').innerHTML = productoRowsVenta(filtered);
 }
 
 function clienteBoxHTML() {
@@ -448,12 +448,12 @@ function filtrarClientesVenta(query) {
 
 function seleccionarClienteVenta(clienteId) {
   ventaClienteSeleccionado = DB.clientes.find(c => c.id === clienteId);
-  document.getElementById('venta-cliente-box').innerHTML = clienteBoxHTML();
+  elemento('venta-cliente-box').innerHTML = clienteBoxHTML();
 }
 
 function quitarClienteVenta() {
   ventaClienteSeleccionado = null;
-  document.getElementById('venta-cliente-box').innerHTML = clienteBoxHTML();
+  elemento('venta-cliente-box').innerHTML = clienteBoxHTML();
 }
 
 function openClienteModalVenta() {
@@ -495,8 +495,8 @@ function removeFromCart(productId) {
 }
 
 function refreshCart() {
-  document.getElementById('venta-cart-tbody').innerHTML = cartRowsHTML();
-  document.getElementById('venta-total').textContent = cartTotal().toFixed(2);
+  elemento('venta-cart-tbody').innerHTML = cartRowsHTML();
+  elemento('venta-total').textContent = cartTotal().toFixed(2);
 }
 
 function cartRowsHTML() {
@@ -557,7 +557,7 @@ async function confirmarVenta() {
   } catch (err) {
     if (btn) btn.disabled = false;
     invalidarDatos(); // por si el stock cambió (otro cajero vendió lo mismo)
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -572,7 +572,7 @@ async function renderDevoluciones() {
     DB.ventas = ventasData;
     DB.clientes = clientesData;
   } catch (e) {
-    showToast('Error al sincronizar datos: ' + e.message, 'error');
+    notificarError(e, 'Error al sincronizar datos');
   }
 
   const content = `
@@ -630,14 +630,14 @@ function filtrarVentasDevolucion(query) {
   const q = query.toLowerCase().trim();
   const filtered = DB.ventas.filter(v =>
     v.id.toLowerCase().includes(q) || (v.comprobante || '').toLowerCase().includes(q));
-  document.getElementById('dev-tbody').innerHTML = devolucionRows(filtered);
+  elemento('dev-tbody').innerHTML = devolucionRows(filtered);
 }
 
 async function abrirModalDevolucion(ventaId) {
   const venta = DB.ventas.find(v => v.id === ventaId);
   if (!venta) return;
 
-  document.getElementById('dev-modal-root').innerHTML = `
+  elemento('dev-modal-root').innerHTML = `
     <div class="modal-overlay open" id="dev-modal-overlay">
       <div class="modal">
         <div class="modal-header">
@@ -656,7 +656,7 @@ async function abrirModalDevolucion(ventaId) {
     }));
   } catch (e) {
     cerrarModalDevolucion();
-    showToast('No se pudo cargar el detalle: ' + e.message, 'error');
+    notificarError(e, 'No se pudo cargar el detalle');
     return;
   }
 
@@ -674,7 +674,7 @@ async function abrirModalDevolucion(ventaId) {
       <td>S/ ${d.precio_unit.toFixed(2)}</td>
     </tr>`).join('');
 
-  document.getElementById('dev-modal-body').innerHTML = `
+  elemento('dev-modal-body').innerHTML = `
     <div class="alert alert-info" style="margin-bottom:16px;">
       ${ICONS.users}
       <div>
@@ -708,11 +708,11 @@ async function abrirModalDevolucion(ventaId) {
       <input type="text" id="dev-motivo-otro" placeholder="Describe el motivo...">
     </div>`;
 
-  document.getElementById('dev-motivo').addEventListener('change', function () {
-    document.getElementById('dev-otro-grupo').style.display = this.value === 'Otro' ? 'block' : 'none';
+  elemento('dev-motivo').addEventListener('change', function () {
+    elemento('dev-otro-grupo').style.display = this.value === 'Otro' ? 'block' : 'none';
   });
 
-  document.querySelector('#dev-modal-overlay .modal').insertAdjacentHTML('beforeend', `
+  document.querySelector('#dev-modal-overlay .modal')?.insertAdjacentHTML('beforeend', `
     <div class="modal-footer">
       <button class="btn btn-secondary" onclick="cerrarModalDevolucion()">Cancelar</button>
       <button class="btn btn-primary" id="dev-confirmar" onclick="confirmarDevolucion('${ventaId}')">${ICONS.check} Confirmar Devolución</button>
@@ -727,16 +727,16 @@ function cambiarCantidadDev(productoId, delta) {
   const d = devDetalle.find(x => x.id_producto === productoId);
   if (!d) return;
   d.devolver = Math.max(0, Math.min(d.pendiente, d.devolver + delta));
-  document.getElementById('dev-qty-' + productoId).value = d.devolver;
-  document.getElementById('dev-monto').textContent = montoDevolucion().toFixed(2);
+  elemento('dev-qty-' + productoId).value = d.devolver;
+  elemento('dev-monto').textContent = montoDevolucion().toFixed(2);
 }
 
 function cerrarModalDevolucion() {
-  document.getElementById('dev-modal-root').innerHTML = '';
+  elemento('dev-modal-root').innerHTML = '';
 }
 
 async function confirmarDevolucion(ventaId) {
-  const sel = document.getElementById('dev-motivo').value;
+  const sel = elemento('dev-motivo').value;
   const otro = (document.getElementById('dev-motivo-otro')?.value || '').trim();
   const motivo = sel === 'Otro' ? otro : sel;
 
@@ -744,7 +744,7 @@ async function confirmarDevolucion(ventaId) {
   const items = devDetalle.filter(d => d.devolver > 0).map(d => ({ id_producto: d.id_producto, cantidad: d.devolver }));
   if (!items.length) { showToast('Selecciona al menos una unidad para devolver', 'error'); return; }
 
-  const btn = document.getElementById('dev-confirmar');
+  const btn = elemento('dev-confirmar');
   btn.disabled = true;
   try {
     const r = await API.registrarDevolucion(ventaId, { motivo, items });
@@ -754,7 +754,7 @@ async function confirmarDevolucion(ventaId) {
     await renderDevoluciones();
   } catch (err) {
     btn.disabled = false;
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -765,7 +765,7 @@ async function renderProductos() {
   try {
     [DB.productos, DB.proveedores] = await Promise.all([API.getProductos(), API.getProveedores()]);
   } catch (e) {
-    showToast('Error al cargar productos: ' + e.message, 'error');
+    notificarError(e, 'Error al cargar productos');
   }
   const rows = DB.productos.map(p => `
       <tr>
@@ -806,7 +806,7 @@ function openProductoModal(productoId) {
   const proveedorOptions = `<option value="">Selecciona un proveedor...</option>` + DB.proveedores.map(p =>
     `<option value="${esc(p.id)}" ${editing && editing.proveedor === p.id ? 'selected' : ''}>${esc(p.nombre)}</option>`).join('');
 
-  document.getElementById('producto-modal-root').innerHTML = `
+  elemento('producto-modal-root').innerHTML = `
     <div class="modal-overlay open">
       <div class="modal">
         <div class="modal-header">
@@ -856,20 +856,20 @@ function openProductoModal(productoId) {
 }
 
 function closeProductoModal() {
-  document.getElementById('producto-modal-root').innerHTML = '';
+  elemento('producto-modal-root').innerHTML = '';
 }
 
 async function submitProducto(e, productoId) {
   e.preventDefault();
-  const costo = document.getElementById('pr-costo').value;
+  const costo = elemento('pr-costo').value;
   const data = {
-    nombre: document.getElementById('pr-nombre').value.trim(),
-    categoria: document.getElementById('pr-categoria').value.trim(),
-    precio: parseFloat(document.getElementById('pr-precio').value),
+    nombre: elemento('pr-nombre').value.trim(),
+    categoria: elemento('pr-categoria').value.trim(),
+    precio: parseFloat(elemento('pr-precio').value),
     costo: costo === '' ? null : parseFloat(costo),
-    stock: parseInt(document.getElementById('pr-stock').value, 10),
-    stockMin: parseInt(document.getElementById('pr-stockmin').value, 10),
-    proveedor: document.getElementById('pr-proveedor').value || null,
+    stock: parseInt(elemento('pr-stock').value, 10),
+    stockMin: parseInt(elemento('pr-stockmin').value, 10),
+    proveedor: elemento('pr-proveedor').value || null,
   };
   try {
     if (productoId) {
@@ -883,7 +883,7 @@ async function submitProducto(e, productoId) {
     invalidarDatos();
     await renderProductos();
   } catch (err) {
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -892,9 +892,9 @@ async function submitProducto(e, productoId) {
 // =============================================
 async function renderProveedores() {
   try { DB.proveedores = await API.getProveedores(); }
-  catch (e) { showToast('Error al cargar proveedores: ' + e.message, 'error'); }
+  catch (e) { notificarError(e, 'Error al cargar proveedores'); }
 
-  const esAdmin = APP.currentUser.rol === 'Administrador';
+  const esAdmin = usuarioActual().rol === 'Administrador';
   const rows = DB.proveedores.map(p => `
     <tr>
       <td><strong>${esc(p.id)}</strong></td>
@@ -929,7 +929,7 @@ async function renderProveedores() {
 
 function openProveedorModal(proveedorId) {
   const editing = proveedorId ? DB.proveedores.find(p => p.id === proveedorId) : null;
-  document.getElementById('proveedor-modal-root').innerHTML = `
+  elemento('proveedor-modal-root').innerHTML = `
     <div class="modal-overlay open">
       <div class="modal">
         <div class="modal-header">
@@ -971,17 +971,17 @@ function openProveedorModal(proveedorId) {
 }
 
 function closeProveedorModal() {
-  document.getElementById('proveedor-modal-root').innerHTML = '';
+  elemento('proveedor-modal-root').innerHTML = '';
 }
 
 async function submitProveedor(e, proveedorId) {
   e.preventDefault();
   const data = {
-    nombre: document.getElementById('pv-nombre').value.trim(),
-    ruc: document.getElementById('pv-ruc').value.trim(),
-    contacto: document.getElementById('pv-contacto').value.trim(),
-    telefono: document.getElementById('pv-telefono').value.trim(),
-    email: document.getElementById('pv-email').value.trim(),
+    nombre: elemento('pv-nombre').value.trim(),
+    ruc: elemento('pv-ruc').value.trim(),
+    contacto: elemento('pv-contacto').value.trim(),
+    telefono: elemento('pv-telefono').value.trim(),
+    email: elemento('pv-email').value.trim(),
   };
   try {
     if (proveedorId) {
@@ -995,7 +995,7 @@ async function submitProveedor(e, proveedorId) {
     invalidarDatos();
     await renderProveedores();
   } catch (err) {
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -1011,7 +1011,7 @@ async function renderOrdenesCompra() {
       API.getOrdenes(), API.getProveedores(), API.getProductos(),
     ]);
   } catch (e) {
-    showToast('Error al cargar órdenes: ' + e.message, 'error');
+    notificarError(e, 'Error al cargar órdenes');
   }
 
   const rows = DB.ordenes.map(o => `
@@ -1062,12 +1062,12 @@ async function verOrdenCompra(id) {
   if (!orden) return;
   try {
     const det = await API.getDetalleOrden(id);
-    document.getElementById('oc-modal-root').innerHTML = `
+    elemento('oc-modal-root').innerHTML = `
       <div class="modal-overlay open">
         <div class="modal">
           <div class="modal-header">
             <div class="modal-title">Orden ${esc(id)} — ${esc(orden.proveedorNombre || '')}</div>
-            <button class="modal-close" onclick="document.getElementById('oc-modal-root').innerHTML=''">${ICONS.x}</button>
+            <button class="modal-close" onclick="elemento('oc-modal-root').innerHTML=''">${ICONS.x}</button>
           </div>
           <div class="modal-body">
             <div style="margin-bottom:12px;">${ordenEstadoBadge(orden.estado)} <span style="color:var(--gray-400);font-size:12px;">${formatearFecha(orden.fecha)} · por ${esc(orden.admin || '—')}</span></div>
@@ -1082,7 +1082,7 @@ async function verOrdenCompra(id) {
         </div>
       </div>`;
   } catch (e) {
-    showToast('No se pudo cargar el detalle: ' + e.message, 'error');
+    notificarError(e, 'No se pudo cargar el detalle');
   }
 }
 
@@ -1093,14 +1093,14 @@ async function cancelarOrdenCompra(id) {
     showToast(`Orden ${id} cancelada`, 'success');
     await renderOrdenesCompra();
   } catch (e) {
-    showToast(e.message, 'error');
+    notificarError(e);
   }
 }
 
 function switchOcTab(tab, btn) {
   document.querySelectorAll('.tabs .tab-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
-  const container = document.getElementById('oc-tab-content');
+  const container = elemento('oc-tab-content');
 
   if (tab === 'historial') {
     renderOrdenesCompra();
@@ -1194,9 +1194,9 @@ function filtrarProveedoresOC(query) {
 
 function seleccionarProveedorOC(proveedorId) {
   ocProveedorSeleccionado = DB.proveedores.find(p => p.id === proveedorId);
-  document.getElementById('oc-proveedor-seleccionado').innerHTML = ocProveedorBoxHTML();
-  document.getElementById('oc-buscar-proveedor').value = '';
-  const lista = document.getElementById('oc-proveedor-resultados');
+  elemento('oc-proveedor-seleccionado').innerHTML = ocProveedorBoxHTML();
+  elemento('oc-buscar-proveedor').value = '';
+  const lista = elemento('oc-proveedor-resultados');
   lista.innerHTML = proveedoresListaHTML('');
   lista.style.display = 'none';
 }
@@ -1220,7 +1220,7 @@ function productosOCOrdenados(query) {
 }
 
 function filtrarProductosOC(query) {
-  document.getElementById('oc-productos-tbody').innerHTML = productoRowsOC(productosOCOrdenados(query));
+  elemento('oc-productos-tbody').innerHTML = productoRowsOC(productosOCOrdenados(query));
 }
 
 function addToOcCart(productId) {
@@ -1260,12 +1260,12 @@ function removeFromOcCart(productId) {
 
 // soloTotales=true evita re-dibujar la tabla mientras se escribe en el campo de costo
 function refreshOcCart(soloTotales = false) {
-  if (!soloTotales) document.getElementById('oc-cart-tbody').innerHTML = ocCartRowsHTML();
+  if (!soloTotales) elemento('oc-cart-tbody').innerHTML = ocCartRowsHTML();
   else ocCart.forEach(i => {
     const c = document.getElementById('oc-sub-' + i.id);
     if (c) c.textContent = 'S/ ' + (i.costo * i.cantidad).toFixed(2);
   });
-  document.getElementById('oc-total').textContent = ocCartTotal().toFixed(2);
+  elemento('oc-total').textContent = ocCartTotal().toFixed(2);
 }
 
 function ocCartRowsHTML() {
@@ -1296,7 +1296,7 @@ async function grabarOrdenCompra() {
   if (!ocProveedorSeleccionado) { showToast('Selecciona un proveedor para la orden', 'error'); return; }
   if (!ocCart.length) { showToast('Agrega al menos un producto a la orden', 'error'); return; }
 
-  const btn = document.getElementById('oc-grabar');
+  const btn = elemento('oc-grabar');
   btn.disabled = true;
   try {
     const orden = await API.createOrden({
@@ -1308,7 +1308,7 @@ async function grabarOrdenCompra() {
     await renderOrdenesCompra();
   } catch (err) {
     btn.disabled = false;
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -1321,7 +1321,7 @@ async function renderReporteVentas() {
   try {
     DB.ventas = await API.getVentas();
   } catch (err) {
-    showToast('Error al cargar ventas: ' + err.message, 'error');
+    notificarError(err, 'Error al cargar ventas');
     DB.ventas = [];
   }
 
@@ -1481,10 +1481,10 @@ function exportarReporteCSV() {
   showToast('Reporte exportado como CSV', 'success');
 }
 
-async function buscarReporteVentas() {
-  const fechaIni = document.getElementById('rpt-fecha-ini').value;
-  const fechaFin = document.getElementById('rpt-fecha-fin').value;
-  document.getElementById('reporte-resultados').innerHTML = renderReporteResultados(DB.ventas, fechaIni, fechaFin);
+function buscarReporteVentas() {
+  const fechaIni = elemento('rpt-fecha-ini').value;
+  const fechaFin = elemento('rpt-fecha-fin').value;
+  elemento('reporte-resultados').innerHTML = renderReporteResultados(DB.ventas, fechaIni, fechaFin);
 }
 
 // =============================================
@@ -1496,7 +1496,7 @@ async function renderUsuarios() {
   try {
     DB.users = await API.getUsuarios();
   } catch (err) {
-    showToast('Error al cargar usuarios: ' + err.message, 'error');
+    notificarError(err, 'Error al cargar usuarios');
     DB.users = [];
   }
 
@@ -1535,8 +1535,8 @@ async function renderUsuarios() {
 
 function openUsuarioModal(userId) {
   const editing = userId ? DB.users.find(u => u.id === userId) : null;
-  const esYo = editing && String(editing.id) === String(APP.currentUser.id);
-  document.getElementById('usuario-modal-root').innerHTML = `
+  const esYo = editing && String(editing.id) === String(usuarioActual().id);
+  elemento('usuario-modal-root').innerHTML = `
     <div class="modal-overlay open">
       <div class="modal">
         <div class="modal-header">
@@ -1591,20 +1591,20 @@ function openUsuarioModal(userId) {
 }
 
 function closeUsuarioModal() {
-  document.getElementById('usuario-modal-root').innerHTML = '';
+  elemento('usuario-modal-root').innerHTML = '';
 }
 
 async function submitUsuario(e, userId) {
   e.preventDefault();
-  const username = document.getElementById('us-username').value.trim();
-  const password = document.getElementById('us-password').value;
+  const username = elemento('us-username').value.trim();
+  const password = elemento('us-password').value;
 
   const data = {
-    nombre: document.getElementById('us-nombre').value.trim(),
-    apellido_paterno: document.getElementById('us-apellido-paterno').value.trim(),
-    apellido_materno: document.getElementById('us-apellido-materno').value.trim(),
+    nombre: elemento('us-nombre').value.trim(),
+    apellido_paterno: elemento('us-apellido-paterno').value.trim(),
+    apellido_materno: elemento('us-apellido-materno').value.trim(),
     username,
-    rol: document.getElementById('us-rol').value
+    rol: elemento('us-rol').value
   };
 
   if (password) {
@@ -1628,7 +1628,7 @@ async function submitUsuario(e, userId) {
     closeUsuarioModal();
     await renderUsuarios();
   } catch (err) {
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -1646,7 +1646,7 @@ async function renderRegistrarEntrada() {
       API.getOrdenes(), API.getProveedores(), API.getProductos(), API.getEntradas(),
     ]);
   } catch (e) {
-    showToast('Error al cargar órdenes: ' + e.message, 'error');
+    notificarError(e, 'Error al cargar órdenes');
   }
   const ordenesPendientes = DB.ordenes.filter(o => o.estado === 'Pendiente');
 
@@ -1711,11 +1711,11 @@ async function seleccionarOrdenEntrada(ordenId) {
     const det = await API.getDetalleOrden(ordenId);
     entradaCart = det.map(d => ({ id: d.id_producto, nombre: d.nombre, pedida: d.cantidad, cantidad: d.cantidad }));
   } catch (e) {
-    showToast('No se pudo cargar el detalle de la orden: ' + e.message, 'error');
+    notificarError(e, 'No se pudo cargar el detalle de la orden');
     return;
   }
 
-  document.getElementById('entrada-detalle-root').innerHTML = `
+  elemento('entrada-detalle-root').innerHTML = `
     <div class="card" style="margin-top:18px;">
       <div class="card-header">
         <div class="card-title">Detalle de entrada — Orden ${esc(entradaOrdenSeleccionada.id)}</div>
@@ -1733,19 +1733,19 @@ async function seleccionarOrdenEntrada(ordenId) {
         </div>
       </div>
     </div>`;
-  document.getElementById('entrada-detalle-root').scrollIntoView({ behavior: 'smooth' });
+  elemento('entrada-detalle-root').scrollIntoView({ behavior: 'smooth' });
 }
 
 function changeEntradaQty(productId, delta) {
   const item = entradaCart.find(i => i.id === productId);
   if (!item) return;
   item.cantidad = Math.max(1, Math.min(item.pedida, item.cantidad + delta));
-  document.getElementById('entrada-cart-tbody').innerHTML = entradaCartRowsHTML();
+  elemento('entrada-cart-tbody').innerHTML = entradaCartRowsHTML();
 }
 
 function removeFromEntradaCart(productId) {
   entradaCart = entradaCart.filter(i => i.id !== productId);
-  document.getElementById('entrada-cart-tbody').innerHTML = entradaCartRowsHTML();
+  elemento('entrada-cart-tbody').innerHTML = entradaCartRowsHTML();
 }
 
 function entradaCartRowsHTML() {
@@ -1769,7 +1769,7 @@ function entradaCartRowsHTML() {
 
 async function confirmarEntrada() {
   if (!entradaCart.length) { showToast('Agrega al menos un producto recibido', 'error'); return; }
-  const btn = document.getElementById('entrada-confirmar');
+  const btn = elemento('entrada-confirmar');
   btn.disabled = true;
   try {
     await API.createEntrada({
@@ -1781,7 +1781,7 @@ async function confirmarEntrada() {
     await renderRegistrarEntrada();
   } catch (err) {
     btn.disabled = false;
-    showToast(err.message, 'error');
+    notificarError(err);
   }
 }
 
@@ -1905,7 +1905,8 @@ function mostrarLista(id) {
 
 // Al hacer clic fuera de la barra de búsqueda, la lista se cierra
 document.addEventListener('click', (e) => {
-  if (!e.target.closest || !e.target.closest('.busqueda-wrap')) {
+  const destino = e.target instanceof Element ? e.target : null;
+  if (!destino || !destino.closest('.busqueda-wrap')) {
     document.querySelectorAll('.lista-busqueda').forEach(l => { l.style.display = 'none'; });
   }
 });

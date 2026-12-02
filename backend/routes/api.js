@@ -10,7 +10,7 @@ const OrdenCompraService = require('../service/OrdenCompraService');
 const EntradaService = require('../service/EntradaService');
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 const M = require('../mappers');
 const { autorizarRoles, emitirToken } = require('../middleware/auth');
 
@@ -84,6 +84,7 @@ router.post('/ventas', autorizarRoles(CAJERO, ADMIN), ah(async (req, res) => {
   if (!id_cliente) throw new AppError('Debe seleccionar o registrar un cliente antes de procesar la venta');
   // El cajero sale del token, no del body (no se puede falsificar)
   const venta = await VentaService.registrar({ id_cliente, username_cajero: req.user.username, items });
+  if (!venta || !venta.comprobante) throw new AppError('No se pudo emitir el comprobante de la venta', 500);
   res.status(201).json({ ok: true, data: venta, mensaje: `Comprobante ${venta.comprobante} emitido correctamente` });
 }));
 router.get('/ventas/:id/detalle', autorizarRoles(CAJERO, ADMIN), ah(async (req, res) => {
@@ -125,7 +126,7 @@ router.get('/reportes/ventas', autorizarRoles(ADMIN), ah(async (req, res) => {
 router.get('/reportes/inventario', autorizarRoles(ADMIN, ALMACEN), ah(async (req, res) => {
   const { data, error } = await supabase.from('v_reporte_inventario').select('*');
   if (error) fail(error);
-  res.json({ ok: true, data: data.map(M.producto) });
+  res.json({ ok: true, data: filas(data).map(M.producto) });
 }));
 
 module.exports = router;

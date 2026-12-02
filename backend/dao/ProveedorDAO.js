@@ -1,6 +1,6 @@
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 
 function validar(c, parcial = false) {
   const p = {};
@@ -22,7 +22,7 @@ const ProveedorDAO = {
   async findAll() {
     const { data, error } = await supabase.from('proveedor').select('*').eq('activo', true).order('id');
     if (error) fail(error);
-    return data;
+    return filas(data);
   },
 
   async create(campos) {

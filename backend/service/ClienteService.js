@@ -1,6 +1,6 @@
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 
 function validar({ nombre, dni, email, telefono }, parcial = false) {
   const p = {};
@@ -27,7 +27,7 @@ const ClienteService = {
   async listar() {
     const { data, error } = await supabase.from('cliente').select('*').order('id');
     if (error) fail(error);
-    return data;
+    return filas(data);
   },
 
   async registrar(body) {

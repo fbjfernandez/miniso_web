@@ -25,12 +25,16 @@ function autenticar(req, res, next) {
   if (!token) {
     return res.status(401).json({ ok: false, error: 'No autenticado: inicie sesión' });
   }
+  // Si falta JWT_SECRET es un error del servidor (500), no un token inválido (401)
+  const clave = secreto();
+  let payload;
   try {
-    req.user = verify(token, secreto());
-    next();
-  } catch (e) {
-    res.status(401).json({ ok: false, error: 'Sesión inválida o expirada: vuelva a iniciar sesión' });
+    payload = verify(token, clave);
+  } catch {
+    return res.status(401).json({ ok: false, error: 'Sesión inválida o expirada: vuelva a iniciar sesión' });
   }
+  req.user = payload;
+  next();
 }
 
 // 403 si el rol del token no está permitido

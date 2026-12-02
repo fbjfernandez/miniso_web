@@ -1,6 +1,6 @@
 const supabase = require('../config/supabase');
 const { AppError } = require('../errors');
-const { fail } = require('../utils/db');
+const { fail, filas } = require('../utils/db');
 const M = require('../mappers');
 
 const SELECT = '*, proveedor:id_proveedor(nombre)';
@@ -50,13 +50,13 @@ const ProductoDAO = {
   async findAll() {
     const { data, error } = await supabase.from('producto').select(SELECT).eq('activo', true).order('id');
     if (error) fail(error);
-    return data.map(M.producto);
+    return filas(data).map(M.producto);
   },
 
   async findStockBajo() {
     const { data, error } = await supabase.from('v_productos_stock_bajo').select('*');
     if (error) fail(error);
-    return data.map(M.producto);
+    return filas(data).map(M.producto);
   },
 
   async create(campos) {

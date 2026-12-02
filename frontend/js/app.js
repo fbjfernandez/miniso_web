@@ -28,6 +28,23 @@ function esc(v) {
   ));
 }
 
+/**
+ * Devuelve el elemento del DOM o, si ya no existe, un nodo vacío desconectado.
+ * Así una respuesta tardía de la API (cuando el usuario ya cambió de pantalla) no provoca
+ * un TypeError por leer propiedades de null.
+ * @param {string} id
+ * @returns {HTMLInputElement}
+ */
+function elemento(id) {
+  return /** @type {HTMLInputElement} */ (document.getElementById(id) ?? document.createElement('input'));
+}
+
+// Usuario con sesión iniciada; si no hay sesión se corta el flujo y se vuelve al login
+function usuarioActual() {
+  if (!APP.currentUser) throw new ApiError('Sesión no iniciada', { status: 401, silencioso: true });
+  return APP.currentUser;
+}
+
 // Cada rol solo pide lo que el backend le permite (si no, un 403 rompía toda la carga)
 const CARGAS_POR_ROL = {
   Cajero:        { clientes: () => API.getClientes(), productos: () => API.getProductos(), ventas: () => API.getVentas() },
@@ -41,14 +58,14 @@ const CARGAS_POR_ROL = {
 async function cargarDatosIniciales(forzar = false) {
   if (!APP.currentUser) return;
   if (!forzar && !APP.datosSucios && APP.datosCargados) return;
-  const cargas = CARGAS_POR_ROL[APP.currentUser.rol] || {};
+  const cargas = CARGAS_POR_ROL[usuarioActual().rol] || {};
   const claves = Object.keys(cargas);
   const resultados = await Promise.allSettled(claves.map(k => cargas[k]()));
   resultados.forEach((r, i) => {
     if (r.status === 'fulfilled') {
       DB[claves[i]] = r.value || [];
-    } else if (r.reason && r.reason.message !== 'Sesión expirada') {
-      console.error(`Error cargando ${claves[i]}:`, r.reason.message);
+    } else if (r.reason && !r.reason.silencioso) {
+      console.error(`Error cargando ${claves[i]}:`, r.reason);
       showToast(`No se pudo cargar ${claves[i]}: ${r.reason.message}`, 'error');
     }
   });
@@ -119,7 +136,7 @@ function logout() {
 
 // ── LAYOUT COMPARTIDO ──
 function renderLayout(title, pageContent, activeNav) {
-  const u = APP.currentUser;
+  const u = usuarioActual();
   const initials = esc(u.nombre.split(' ').map(n => n[0]).join('').slice(0, 2));
 
   const navByRole = {
@@ -160,7 +177,7 @@ function renderLayout(title, pageContent, activeNav) {
       </a>`;
   }).join('');
 
-  document.getElementById('app').innerHTML = `
+  elemento('app').innerHTML = `
     <div class="app-shell">
       <aside class="sidebar">
         <div class="sidebar-brand">
@@ -209,41 +226,78 @@ function showToast(msg, type = 'success') {
     display:flex; align-items:center; gap:8px;
     animation: slideIn 0.2s ease;
   `;
-  const styleTag = document.createElement('style');
-  styleTag.textContent = '@keyframes slideIn { from { transform: translateX(40px); opacity:0; } to { transform: translateX(0); opacity:1; } }';
-  document.head.appendChild(styleTag);
+  if (!document.getElementById('toast-style')) {
+    const styleTag = document.createElement('style');
+    styleTag.id = 'toast-style';
+    styleTag.textContent = '@keyframes slideIn { from { transform: translateX(40px); opacity:0; } to { transform: translateX(0); opacity:1; } }';
+    document.head.appendChild(styleTag);
+  }
   toast.innerHTML = `${type === 'success' ? ICONS.check : ICONS.alert} ${esc(msg)}`;
   document.body.appendChild(toast);
   setTimeout(() => toast.remove(), 4000);
 }
 
 // ── RENDERIZADO PRINCIPAL ──
-async function renderApp() {
-  if (!APP.currentUser) {
-    renderLogin();
-    return;
-  }
-
-  // Carga la primera vez, o de nuevo si hubo cambios (ventas, entradas, etc.)
-  await cargarDatosIniciales(false);
-  if (!APP.currentUser) return; // la sesión pudo expirar durante la carga
-
+// Devuelve la promesa de la vista actual para poder esperarla y capturar sus errores
+function vistaActual() {
   switch (APP.currentPage) {
-    case 'dashboard':          renderDashboard();        break;
-    case 'clientes':           renderClientes();         break;
-    case 'registrar-venta':    renderRegistrarVenta();   break;
-    case 'devoluciones':       renderDevoluciones();     break;
-    case 'productos':          renderProductos();        break;
-    case 'proveedores':        renderProveedores();      break;
-    case 'ordenes-compra':     renderOrdenesCompra();    break;
-    case 'reporte-ventas':     renderReporteVentas();    break;
-    case 'usuarios':           renderUsuarios();         break;
-    case 'registrar-entrada':  renderRegistrarEntrada(); break;
-    case 'productos-agotados': renderProductosAgotados();break;
-    case 'reporte-inventario': renderReporteInventario();break;
-    default:                   renderDashboard();
+    case 'dashboard':          return renderDashboard();
+    case 'clientes':           return renderClientes();
+    case 'registrar-venta':    return renderRegistrarVenta();
+    case 'devoluciones':       return renderDevoluciones();
+    case 'productos':          return renderProductos();
+    case 'proveedores':        return renderProveedores();
+    case 'ordenes-compra':     return renderOrdenesCompra();
+    case 'reporte-ventas':     return renderReporteVentas();
+    case 'usuarios':           return renderUsuarios();
+    case 'registrar-entrada':  return renderRegistrarEntrada();
+    case 'productos-agotados': return renderProductosAgotados();
+    case 'reporte-inventario': return renderReporteInventario();
+    default:                   return renderDashboard();
   }
 }
+
+async function renderApp() {
+  try {
+    if (!APP.currentUser) {
+      renderLogin();
+      return;
+    }
+    // Carga la primera vez, o de nuevo si hubo cambios (ventas, entradas, etc.)
+    await cargarDatosIniciales(false);
+    if (!APP.currentUser) return; // la sesión pudo expirar durante la carga
+    await vistaActual();
+  } catch (error) {
+    mostrarErrorInesperado(error);
+  }
+}
+
+// ── MANEJO GLOBAL DE ERRORES ──
+// Muestra el error de una acción al usuario, salvo que ya se haya avisado (ej. sesión expirada)
+function notificarError(error, prefijo = '') {
+  if (error && error.silencioso) return;
+  const detalle = (error && error.message) || 'Error desconocido';
+  showToast(prefijo ? `${prefijo}: ${detalle}` : detalle, 'error');
+}
+
+// Ningún fallo debe quedar en silencio: se registra en consola y se avisa al usuario (sin repetir el aviso).
+let ultimoAvisoDeError = 0;
+function mostrarErrorInesperado(error) {
+  if (error && error.silencioso) return;
+  console.error('[UI]', error);
+  const ahora = Date.now();
+  if (ahora - ultimoAvisoDeError < 2000) return;
+  ultimoAvisoDeError = ahora;
+  showToast('Ocurrió un error inesperado. Intenta nuevamente.', 'error');
+}
+
+window.addEventListener('unhandledrejection', (evento) => {
+  evento.preventDefault();
+  mostrarErrorInesperado(evento.reason);
+});
+window.addEventListener('error', (evento) => {
+  mostrarErrorInesperado(evento.error || evento.message);
+});
 
 // ── INICIO ──
 document.addEventListener('DOMContentLoaded', () => {
