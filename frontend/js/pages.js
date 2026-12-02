@@ -1378,7 +1378,8 @@ function renderReporteResultados(ventas, fechaIni, fechaFin) {
     const fechaDia = v.fecha.split('T')[0];
     ventasPorFecha[fechaDia] = (ventasPorFecha[fechaDia] || 0) + parseFloat(v.total || 0) - (v.monto_devuelto || 0);
   });
-  const fechas  = Object.keys(ventasPorFecha).sort();
+  
+  const fechas  = Object.keys(ventasPorFecha).sort((a, b) => a.localeCompare(b));
   const totales = fechas.map(f => ventasPorFecha[f]);
   const maxVal  = Math.max(...totales, 1);
   const barW    = fechas.length === 1 ? 80 : Math.max(20, Math.min(60, Math.floor(600 / fechas.length)));
