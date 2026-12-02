@@ -1,6 +1,7 @@
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
 from selenium.webdriver.common.by import By
-from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
+from selenium.webdriver.support.ui import WebDriverWait
 
 
 class LoginPage:
@@ -8,12 +9,12 @@ class LoginPage:
     TXT_CLAVE = (By.ID, "login-pass")
     BTN_INGRESAR = (By.CSS_SELECTOR, "button.btn-login")
     ERROR = (By.CSS_SELECTOR, "#login-error .alert-error")
+    EXCEPCIONES_DOM = (StaleElementReferenceException, NoSuchElementException)
 
     def __init__(self, driver, base_url, timeout=45):
-        # 45 s: el backend serverless puede tardar unos segundos en arrancar en frío
         self.driver = driver
         self.base_url = base_url
-        self.espera = WebDriverWait(driver, timeout)
+        self.espera = WebDriverWait(driver, timeout, ignored_exceptions=self.EXCEPCIONES_DOM)
 
     def abrir(self):
         self.driver.get(self.base_url)
@@ -21,14 +22,20 @@ class LoginPage:
         return self
 
     def iniciar_sesion(self, usuario, clave):
-        campo_usuario = self.espera.until(EC.element_to_be_clickable(self.TXT_USUARIO))
-        campo_clave = self.espera.until(EC.element_to_be_clickable(self.TXT_CLAVE))
-        campo_usuario.clear()
-        campo_usuario.send_keys(usuario)
-        campo_clave.clear()
-        campo_clave.send_keys(clave)
-        self.espera.until(EC.element_to_be_clickable(self.BTN_INGRESAR)).click()
+        self.espera.until(lambda d: self._escribir(d, self.TXT_USUARIO, usuario))
+        self.espera.until(lambda d: self._escribir(d, self.TXT_CLAVE, clave))
+        self.espera.until(lambda d: self._pulsar(d, self.BTN_INGRESAR))
         return self
 
     def mensaje_error(self):
         return self.espera.until(EC.visibility_of_element_located(self.ERROR)).text
+
+    def _escribir(self, driver, localizador, texto):
+        campo = driver.find_element(*localizador)
+        campo.clear()
+        campo.send_keys(texto)
+        return campo.get_attribute("value") == texto
+
+    def _pulsar(self, driver, localizador):
+        driver.find_element(*localizador).click()
+        return True

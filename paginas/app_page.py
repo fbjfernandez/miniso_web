@@ -1,3 +1,4 @@
+from selenium.common.exceptions import NoSuchElementException, StaleElementReferenceException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support.ui import WebDriverWait
 from selenium.webdriver.support import expected_conditions as EC
@@ -8,17 +9,20 @@ class AppPage:
     ROL = (By.CSS_SELECTOR, ".sidebar-role-badge")
     ITEMS_MENU = (By.CSS_SELECTOR, ".sidebar-nav .nav-item")
     BTN_SALIR = (By.CSS_SELECTOR, ".btn-logout")
+    EXCEPCIONES_DOM = (StaleElementReferenceException, NoSuchElementException)
 
     def __init__(self, driver, timeout=45):
         self.driver = driver
-        self.espera = WebDriverWait(driver, timeout)
+        self.espera = WebDriverWait(driver, timeout, ignored_exceptions=self.EXCEPCIONES_DOM)
 
     def rol_activo(self):
-        return self.espera.until(EC.visibility_of_element_located(self.ROL)).text.strip()
+        return self.espera.until(lambda d: d.find_element(*self.ROL).text.strip() or False)
 
     def menu(self):
-        self.espera.until(EC.visibility_of_element_located(self.ITEMS_MENU))
-        return [e.text.strip() for e in self.driver.find_elements(*self.ITEMS_MENU)]
+        return self.espera.until(lambda d: self._textos_menu(d) or False)
+
+    def _textos_menu(self, driver):
+        return [item.text.strip() for item in driver.find_elements(*self.ITEMS_MENU)]
 
     def ir_a(self, etiqueta):
         xp = f"//nav[contains(@class,'sidebar-nav')]//a[contains(@class,'nav-item')][contains(., '{etiqueta}')]"

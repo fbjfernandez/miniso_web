@@ -14,6 +14,10 @@ import time
 
 import pytest
 import requests
+from selenium.common.exceptions import (
+    NoSuchElementException,
+    StaleElementReferenceException,
+)
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -40,12 +44,17 @@ SEL = {
     "clave": (By.ID, "login-pass"),
     "ingresar": (By.CSS_SELECTOR, "button.btn-login"),
     "cerrar_sesion": (By.CSS_SELECTOR, ".btn-logout"),
+    "dashboard": (By.CSS_SELECTOR, ".sidebar-nav"),
     "menu": (By.CSS_SELECTOR, ".sidebar-nav a.nav-item"),
     "registrar_venta": (
         By.XPATH,
         "//nav[contains(@class,'sidebar-nav')]//a[contains(., 'Registrar Venta')]",
     ),
 }
+
+ESPERA_SEGUNDOS = 45
+INTENTOS_LECTURA_DOM = 3
+EXCEPCIONES_DOM_INESTABLE = (StaleElementReferenceException, NoSuchElementException)
 
 
 @pytest.fixture(scope="module", autouse=True)
@@ -57,9 +66,18 @@ def cuentas_demo_disponibles():
 
 
 # ---------- utilidades ----------
-def esperar(driver, localizador, seg=45):
+def esperar(driver, localizador, seg=ESPERA_SEGUNDOS):
     """Espera explícita (el backend serverless puede tardar en arrancar en frío)."""
-    return WebDriverWait(driver, seg).until(EC.visibility_of_element_located(localizador))
+    return _espera(driver, seg).until(EC.visibility_of_element_located(localizador))
+
+
+def con_dom_estable(driver, condicion, seg=ESPERA_SEGUNDOS):
+    """Repite la condición mientras la SPA re-renderiza o sustituye el DOM."""
+    return _espera(driver, seg).until(condicion)
+
+
+def _espera(driver, seg=ESPERA_SEGUNDOS):
+    return WebDriverWait(driver, seg, ignored_exceptions=EXCEPCIONES_DOM_INESTABLE)
 
 
 def abrir_login(driver):
@@ -67,31 +85,70 @@ def abrir_login(driver):
     esperar(driver, SEL["usuario"])
 
 
+def escribir_campo(driver, localizador, texto):
+    con_dom_estable(driver, lambda d: _escribir(d, localizador, texto))
+
+
+def pulsar(driver, localizador):
+    con_dom_estable(driver, lambda d: _pulsar(d, localizador))
+
+
+def _escribir(driver, localizador, texto):
+    campo = driver.find_element(*localizador)
+    campo.clear()
+    campo.send_keys(texto)
+    return campo.get_attribute("value") == texto
+
+
+def _pulsar(driver, localizador):
+    driver.find_element(*localizador).click()
+    return True
+
+
 def login(driver, usuario, clave):
     abrir_login(driver)
-    driver.find_element(*SEL["usuario"]).clear()
-    driver.find_element(*SEL["usuario"]).send_keys(usuario)
-    driver.find_element(*SEL["clave"]).clear()
-    driver.find_element(*SEL["clave"]).send_keys(clave)
-    driver.find_element(*SEL["ingresar"]).click()
+    escribir_campo(driver, SEL["usuario"], usuario)
+    escribir_campo(driver, SEL["clave"], clave)
+    pulsar(driver, SEL["ingresar"])
 
 
 def texto_pagina(driver):
     return driver.find_element(By.TAG_NAME, "body").text
 
 
-def login_visible(driver):
-    return len(driver.find_elements(*SEL["usuario"])) > 0 and \
-        driver.find_element(*SEL["usuario"]).is_displayed()
+def login_visible(driver, intentos=INTENTOS_LECTURA_DOM):
+    """Indica si el formulario sigue en pantalla aunque el DOM se re-renderice."""
+    for _ in range(intentos):
+        campos = driver.find_elements(*SEL["usuario"])
+        if not campos:
+            return False
+        try:
+            return campos[0].is_displayed()
+        except StaleElementReferenceException:
+            continue
+    return bool(driver.find_elements(*SEL["usuario"]))
 
 
-def esperar_dashboard(driver, seg=45):
-    WebDriverWait(driver, seg).until(lambda d: not login_visible(d))
+def dashboard_visible(driver):
+    return bool(driver.find_elements(*SEL["dashboard"]))
+
+
+def esperar_dashboard(driver, seg=ESPERA_SEGUNDOS):
+    """Espera el menú lateral del panel y la desaparición del formulario de login."""
+    con_dom_estable(
+        driver,
+        lambda d: dashboard_visible(d) and not login_visible(d),
+        seg,
+    )
 
 
 def menu_textos(driver):
-    esperar(driver, SEL["menu"])
-    return sorted(e.text.strip() for e in driver.find_elements(*SEL["menu"]) if e.text.strip())
+    def leer(driver_actual):
+        textos = [item.text.strip() for item in driver_actual.find_elements(*SEL["menu"])]
+        visibles = [texto for texto in textos if texto]
+        return sorted(visibles) if visibles else False
+
+    return con_dom_estable(driver, leer)
 
 
 # ---------- HU-01: login ----------
@@ -126,16 +183,15 @@ def test_tc_f_003_campos_vacios_no_envian_post(driver):
 def test_tc_f_004_flujo_cajero_llega_a_registrar_venta(driver):
     login(driver, "cajero01", CLAVE)
     esperar_dashboard(driver)
-    boton = esperar(driver, SEL["registrar_venta"])
-    assert boton.is_displayed()
-    boton.click()
+    assert esperar(driver, SEL["registrar_venta"]).is_displayed()
+    pulsar(driver, SEL["registrar_venta"])
 
 
 # ---------- HU-02: cierre de sesión ----------
 def test_tc_f_005_cerrar_sesion(driver):
     login(driver, "cajero01", CLAVE)
     esperar_dashboard(driver)
-    driver.find_element(*SEL["cerrar_sesion"]).click()
+    pulsar(driver, SEL["cerrar_sesion"])
     esperar(driver, SEL["usuario"])
     assert login_visible(driver)
 
@@ -143,7 +199,7 @@ def test_tc_f_005_cerrar_sesion(driver):
 def test_tc_f_006_atras_tras_logout_no_muestra_contenido_interno(driver):
     login(driver, "cajero01", CLAVE)
     esperar_dashboard(driver)
-    driver.find_element(*SEL["cerrar_sesion"]).click()
+    pulsar(driver, SEL["cerrar_sesion"])
     esperar(driver, SEL["usuario"])
     # La sesión debe quedar borrada (no se restaura al volver atrás)
     assert driver.execute_script("return sessionStorage.getItem('miniso_sesion')") is None
