@@ -596,10 +596,10 @@ async function renderDevoluciones() {
     </div>
     <div id="dev-modal-root"></div>`;
   renderLayout('Devoluciones', content, 'devoluciones');
-}
+} 
 
 function devolucionRows(list) {
-  if (!list.length) return `<tr><td colspan="7" style="text-align:center;color:var(--gray-400);">Sin resultados</td></tr>`;
+    if (!list.length) return `<tr><td colspan="7" style="text-align:center;color:var(--gray-400);">Sin resultados</td></tr>`;
   return list.map(v => {
     const nombreCliente = v.nombre_cliente || 'Cliente General';
     const devuelto = v.monto_devuelto > 0
@@ -751,7 +751,7 @@ async function confirmarDevolucion(ventaId) {
     cerrarModalDevolucion();
     invalidarDatos();
     showToast(`Devolución ${r.id} registrada. Monto: S/ ${Number(r.monto).toFixed(2)}. El stock fue repuesto.`, 'success');
-    await renderDevoluciones();
+   await renderDevoluciones();
   } catch (err) {
     btn.disabled = false;
     notificarError(err);
@@ -865,10 +865,10 @@ async function submitProducto(e, productoId) {
   const data = {
     nombre: elemento('pr-nombre').value.trim(),
     categoria: elemento('pr-categoria').value.trim(),
-    precio: parseFloat(elemento('pr-precio').value),
-    costo: costo === '' ? null : parseFloat(costo),
-    stock: parseInt(elemento('pr-stock').value, 10),
-    stockMin: parseInt(elemento('pr-stockmin').value, 10),
+    precio: Number.parseFloat(elemento('pr-precio').value),
+    costo: costo === '' ? null : Number.parseFloat(costo),
+    stock: Number.parseInt(elemento('pr-stock').value, 10),
+    stockMin: Number.parseInt(elemento('pr-stockmin').value, 10),
     proveedor: elemento('pr-proveedor').value || null,
   };
   try {
@@ -1103,9 +1103,8 @@ function switchOcTab(tab, btn) {
   const container = elemento('oc-tab-content');
 
   if (tab === 'historial') {
-    renderOrdenesCompra();
+    void renderOrdenesCompra();
     return;
-  }
 
   ocCart = [];
   ocProveedorSeleccionado = null;
@@ -1248,7 +1247,7 @@ function changeOcQty(productId, delta) {
 function changeOcCosto(productId, valor) {
   const item = ocCart.find(i => i.id === productId);
   if (!item) return;
-  const v = parseFloat(valor);
+  const v = Number.parseFloat(valor);
   item.costo = Number.isFinite(v) && v >= 0 ? v : 0;
   refreshOcCart(true);
 }
@@ -1368,17 +1367,18 @@ function renderReporteResultados(ventas, fechaIni, fechaFin) {
     return fechaSoloDia >= fechaIni && fechaSoloDia <= fechaFin;
   });
 
-  const completadas = filtradas.filter(v => v.estado === 'Completada');
-  const totalVentas = completadas.reduce((s, v) => s + parseFloat(v.total || 0) - (v.monto_devuelto || 0), 0);
+    const completadas = filtradas.filter(v => v.estado === 'Completada');
+  const totalVentas = completadas.reduce((s, v) => s + Number.parseFloat(v.total || 0) - (v.monto_devuelto || 0), 0);
   const totalDevueltas = filtradas.filter(v => v.estado === 'Devuelta').length;
 
   // Agrupar ventas por fecha (YYYY-MM-DD) para el gráfico
   const ventasPorFecha = {};
   completadas.forEach(v => {
     const fechaDia = v.fecha.split('T')[0];
-    ventasPorFecha[fechaDia] = (ventasPorFecha[fechaDia] || 0) + parseFloat(v.total || 0) - (v.monto_devuelto || 0);
+    ventasPorFecha[fechaDia] = (ventasPorFecha[fechaDia] || 0) + Number.parseFloat(v.total || 0) - (v.monto_devuelto || 0);
   });
-  
+
+
   const fechas  = Object.keys(ventasPorFecha).sort((a, b) => a.localeCompare(b));
   const totales = fechas.map(f => ventasPorFecha[f]);
   const maxVal  = Math.max(...totales, 1);
@@ -1399,7 +1399,7 @@ function renderReporteResultados(ventas, fechaIni, fechaFin) {
       + '<td>' + fechaFormateada + '</td>'
       + '<td>' + esc(nombreCliente) + '</td>'
       + '<td>' + esc(v.cajero || '—') + '</td>'
-      + '<td>S/ ' + parseFloat(v.total || 0).toFixed(2) + '</td>'
+      + '<td>S/ ' + Number.parseFloat(v.total || 0).toFixed(2) + '</td>'
       + '<td>' + estadoVentaBadge(v.estado) + '</td>'
       + '</tr>';
   }).join('');
@@ -1476,7 +1476,7 @@ function exportarReporteCSV() {
     ['Codigo', 'Boleta', 'Fecha', 'Cliente', 'Cajero', 'Total', 'Devuelto', 'Estado'],
     ...filtradas.map(v => [
       v.id, v.comprobante || '', v.fecha, v.nombre_cliente || 'Sin cliente', v.cajero || 'N/A',
-      parseFloat(v.total || 0).toFixed(2), (v.monto_devuelto || 0).toFixed(2), v.estado,
+      Number.parseFloat(v.total || 0).toFixed(2), (v.monto_devuelto || 0).toFixed(2), v.estado,
     ]),
   ]);
   showToast('Reporte exportado como CSV', 'success');
