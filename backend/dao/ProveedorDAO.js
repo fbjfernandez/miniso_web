@@ -14,7 +14,7 @@ function validar(c, parcial = false) {
     if (!/^\d{11}$/.test(String(c.ruc || '').trim())) throw new AppError('El RUC debe tener 11 dígitos');
     p.ruc = String(c.ruc).trim();
   }
-  if (p.email && !/^\S+@\S+\.\S+$/.test(p.email)) throw new AppError('El email no es válido');
+  if (p.email && !/^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(p.email)) throw new AppError('El email no es válido');
   return p;
 }
 
