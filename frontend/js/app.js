@@ -88,7 +88,7 @@ function restaurarSesion() {
     const raw = sessionStorage.getItem('miniso_sesion');
     if (!raw) return;
     const { user, page } = JSON.parse(raw);
-    if (user && user.token) { APP.currentUser = user; APP.currentPage = page || 'dashboard'; }
+    if (user?.token) { APP.currentUser = user; APP.currentPage = page || 'dashboard'; }
   } catch (e) { /* sesión corrupta: se ignora */ }
 }
 
@@ -275,15 +275,15 @@ async function renderApp() {
 // ── MANEJO GLOBAL DE ERRORES ──
 // Muestra el error de una acción al usuario, salvo que ya se haya avisado (ej. sesión expirada)
 function notificarError(error, prefijo = '') {
-  if (error && error.silencioso) return;
-  const detalle = (error && error.message) || 'Error desconocido';
+  if (error?.silencioso) return;
+  const detalle = (error?.message) || 'Error desconocido';
   showToast(prefijo ? `${prefijo}: ${detalle}` : detalle, 'error');
 }
 
 // Ningún fallo debe quedar en silencio: se registra en consola y se avisa al usuario (sin repetir el aviso).
 let ultimoAvisoDeError = 0;
 function mostrarErrorInesperado(error) {
-  if (error && error.silencioso) return;
+  if (error?.silencioso) return;
   console.error('[UI]', error);
   const ahora = Date.now();
   if (ahora - ultimoAvisoDeError < 2000) return;

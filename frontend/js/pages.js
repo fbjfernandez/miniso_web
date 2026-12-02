@@ -1156,7 +1156,7 @@ function switchOcTab(tab, btn) {
       </div>
     </div>`;
   }
-  
+
 function ocProveedorBoxHTML() {
   if (!ocProveedorSeleccionado) return '';
   const p = ocProveedorSeleccionado;
@@ -1536,60 +1536,85 @@ async function renderUsuarios() {
 
 function openUsuarioModal(userId) {
   const editing = userId ? DB.users.find(u => u.id === userId) : null;
-  const esYo = editing && String(editing.id) === String(usuarioActual().id);
+  const esYo = Boolean(editing && String(editing.id) === String(usuarioActual().id));
+
+  const val = {
+    titulo: editing ? 'Editar Usuario' : 'Nuevo Usuario',
+    idArg: editing ? editing.id : 'null',
+    nombre: editing?.nombre ?? '',
+    apPaterno: editing?.apellido_paterno ?? '',
+    apMaterno: editing?.apellido_materno ?? '',
+    username: editing?.username ?? '',
+    rol: editing?.rol ?? 'Cajero',
+    passHint: editing ? '(dejar vacía para mantener)' : '',
+    passReq: editing ? '' : 'required',
+    btnTexto: editing ? 'Guardar cambios' : 'Crear Usuario',
+  };
+
+  let checkboxesEstadoHTML = '';
+  if (editing) {
+    const activoAttr = editing.activo ? 'checked' : '';
+    const bloqueadoAttr = editing.bloqueado ? 'checked' : '';
+    const disabledAttr = esYo ? 'disabled' : '';
+    checkboxesEstadoHTML = `
+              <div class="form-group">
+                <label><input type="checkbox" id="us-activo" ${activoAttr} ${disabledAttr}> Cuenta activa</label>
+              </div>
+              <div class="form-group">
+                <label><input type="checkbox" id="us-bloqueado" ${bloqueadoAttr} ${disabledAttr}> Cuenta bloqueada (desmarcar = desbloquear)</label>
+              </div>`;
+  }
+
+  const rolesHTML = ['Cajero', 'Administrador', 'Almacenero']
+    .map(r => `<option value="${r}" ${val.rol === r ? 'selected' : ''}>${r}</option>`)
+    .join('');
+
   elemento('usuario-modal-root').innerHTML = `
     <div class="modal-overlay open">
       <div class="modal">
         <div class="modal-header">
-          <div class="modal-title">${editing ? 'Editar Usuario' : 'Nuevo Usuario'}</div>
+          <div class="modal-title">${val.titulo}</div>
           <button class="modal-close" onclick="closeUsuarioModal()">${ICONS.x}</button>
         </div>
-        <form onsubmit="submitUsuario(event, ${editing ? editing.id : 'null'})">
+        <form onsubmit="submitUsuario(event, ${val.idArg})">
           <div class="modal-body">
             <div class="form-grid">
               <div class="form-group span-2">
                 <label>Nombre</label>
-                <input type="text" id="us-nombre" value="${esc(editing ? editing.nombre : '')}" required>
+                <input type="text" id="us-nombre" value="${esc(val.nombre)}" required>
               </div>
               <div class="form-group">
                 <label>Apellido Paterno</label>
-                <input type="text" id="us-apellido-paterno" value="${esc(editing ? (editing.apellido_paterno || '') : '')}" required>
+                <input type="text" id="us-apellido-paterno" value="${esc(val.apPaterno)}" required>
               </div>
               <div class="form-group">
                 <label>Apellido Materno</label>
-                <input type="text" id="us-apellido-materno" value="${esc(editing ? (editing.apellido_materno || '') : '')}">
+                <input type="text" id="us-apellido-materno" value="${esc(val.apMaterno)}">
               </div>
               <div class="form-group">
                 <label>Usuario</label>
-                <input type="text" id="us-username" value="${esc(editing ? editing.username : '')}" required>
+                <input type="text" id="us-username" value="${esc(val.username)}" required>
               </div>
               <div class="form-group">
-                <label>Contraseña ${editing ? '(dejar vacía para mantener)' : ''}</label>
-                <input type="password" id="us-password" ${editing ? '' : 'required'}>
+                <label>Contraseña ${val.passHint}</label>
+                <input type="password" id="us-password" ${val.passReq}>
               </div>
               <div class="form-group span-2">
                 <label>Rol</label>
-                <select id="us-rol" required>
-                  ${['Cajero', 'Administrador', 'Almacenero'].map(r => `<option value="${r}" ${editing && editing.rol === r ? 'selected' : ''}>${r}</option>`).join('')}
-                </select>
+                <select id="us-rol" required>${rolesHTML}</select>
               </div>
-              ${editing ? `
-              <div class="form-group">
-                <label><input type="checkbox" id="us-activo" ${editing.activo ? 'checked' : ''} ${esYo ? 'disabled' : ''}> Cuenta activa</label>
-              </div>
-              <div class="form-group">
-                <label><input type="checkbox" id="us-bloqueado" ${editing.bloqueado ? 'checked' : ''} ${esYo ? 'disabled' : ''}> Cuenta bloqueada (desmarcar = desbloquear)</label>
-              </div>` : ''}
+              ${checkboxesEstadoHTML}
             </div>
           </div>
           <div class="modal-footer">
             <button type="button" class="btn btn-secondary" onclick="closeUsuarioModal()">Cancelar</button>
-            <button type="submit" class="btn btn-primary">${ICONS.check} ${editing ? 'Guardar cambios' : 'Crear Usuario'}</button>
+            <button type="submit" class="btn btn-primary">${ICONS.check} ${val.btnTexto}</button>
           </div>
         </form>
       </div>
     </div>`;
-  }
+}
+
 
 
 function closeUsuarioModal() {
