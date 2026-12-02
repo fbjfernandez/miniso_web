@@ -122,7 +122,7 @@ const ICONS = {
 function navigateTo(page) {
   APP.currentPage = page;
   guardarSesion();
-  renderApp();
+  void renderApp();
 }
 
 function logout() {
@@ -131,7 +131,7 @@ function logout() {
   APP.datosCargados = false;
   Object.keys(DB).forEach(k => { DB[k] = []; });
   guardarSesion();
-  renderApp();
+  void renderApp();
 }
 
 // ── LAYOUT COMPARTIDO ──
@@ -302,5 +302,5 @@ window.addEventListener('error', (evento) => {
 // ── INICIO ──
 document.addEventListener('DOMContentLoaded', () => {
   restaurarSesion();
-  renderApp();
+  void renderApp();
 });
