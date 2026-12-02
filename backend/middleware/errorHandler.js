@@ -25,8 +25,11 @@ function errorHandler(err, req, res, next) {
     return res.status(status).json({ ok: false, error: 'Solicitud inválida' });
   }
 
-  console.error(`[ERROR] ${req.method} ${req.originalUrl}`, err);
-  return res.status(500).json({ ok: false, error: 'Error interno del servidor' });
+   const metodoSeguro = String(req.method || '').replace(/[\r\n]/g, '');
+   const urlSegura = String(req.originalUrl || '').replace(/[\r\n]/g, '');
+   console.error(`[ERROR] ${metodoSeguro} ${urlSegura}`, err);
+   return res.status(500).json({ ok: false, error: 'Error interno del servidor' });
+
 }
 
 module.exports = { errorHandler, notFoundHandler };
