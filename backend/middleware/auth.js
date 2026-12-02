@@ -8,7 +8,7 @@ function secreto() {
   return s;
 }
 
-const ttlSegundos = () => (parseFloat(process.env.JWT_TTL_HOURS) || 8) * 3600;
+const ttlSegundos = () => (Number.parseFloat(process.env.JWT_TTL_HOURS) || 8) * 3600;
 
 function emitirToken(usuario) {
   return sign(
