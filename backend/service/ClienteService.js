@@ -13,7 +13,7 @@ function validar({ nombre, dni, email, telefono }, parcial = false) {
     p.dni = String(dni).trim();
   }
   if (!parcial || email !== undefined) {
-    if (!/^\S+@\S+\.\S+$/.test(String(email || '').trim())) throw new AppError('El email no es válido');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@.]+$/.test(String(email || '').trim())) throw new AppError('El email no es válido');
     p.email = String(email).trim();
   }
   if (!parcial || telefono !== undefined) {
