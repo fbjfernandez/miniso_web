@@ -1105,7 +1105,7 @@ function switchOcTab(tab, btn) {
   if (tab === 'historial') {
     void renderOrdenesCompra();
     return;
-
+  }
   ocCart = [];
   ocProveedorSeleccionado = null;
 
@@ -1155,8 +1155,8 @@ function switchOcTab(tab, btn) {
         </div>
       </div>
     </div>`;
-}
-
+  }
+  
 function ocProveedorBoxHTML() {
   if (!ocProveedorSeleccionado) return '';
   const p = ocProveedorSeleccionado;
@@ -1589,7 +1589,8 @@ function openUsuarioModal(userId) {
         </form>
       </div>
     </div>`;
-}
+  }
+
 
 function closeUsuarioModal() {
   elemento('usuario-modal-root').innerHTML = '';
@@ -1907,7 +1908,7 @@ function mostrarLista(id) {
 // Al hacer clic fuera de la barra de búsqueda, la lista se cierra
 document.addEventListener('click', (e) => {
   const destino = e.target instanceof Element ? e.target : null;
-  if (!destino || !destino.closest('.busqueda-wrap')) {
+  if (!destino?.closest('.busqueda-wrap')) {
     document.querySelectorAll('.lista-busqueda').forEach(l => { l.style.display = 'none'; });
   }
 });
